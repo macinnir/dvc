@@ -66,7 +66,10 @@ func ExtractQueriesFromRoutePath(routePath string) (string, []lib.ControllerRout
 //	e.g. foo={foo:[0-9]+}
 func ParseURLQuerySegment(pattern string) lib.ControllerRouteQuery {
 
-	queryParts := strings.Split(pattern, "=")
+	// Only grab the first equals sign to separate the query name from its value
+	patternParts := strings.SplitN(pattern, "=", 2)
+
+	queryParts := patternParts
 
 	o := lib.ControllerRouteQuery{
 		Name:     queryParts[0],
@@ -101,7 +104,7 @@ func ParseURLQuerySegment(pattern string) lib.ControllerRouteQuery {
 }
 
 func ParseRouteString(route *lib.ControllerRoute, routeString string) error {
-	
+
 	lineParts := strings.SplitN(routeString, " ", 4)
 	if len(lineParts) < 4 {
 		return fmt.Errorf("invalid route comment `%s`", routeString)
