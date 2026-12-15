@@ -235,6 +235,11 @@ func GenRoutesAndPermissions(schemaList *schema.SchemaList, controllers []*lib.C
 
 	var permissions = map[string]string{}
 	permissions, e = FetchAllPermissionsFromControllers(controllers)
+	for _, p := range permissions {
+		if p == "GetBandChanges" {
+			fmt.Println(p)
+		}
+	}
 
 	if e != nil {
 		return nil, e

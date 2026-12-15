@@ -131,9 +131,9 @@ func Cmd(log *zap.Logger, config *lib.Config, args []string) error {
 		if len(changedTables) > 0 {
 			gen.GenInterfaces(lib.DalsGenDir, lib.DALDefinitionsGenDir)
 		}
-
 		gen.GenInterfaces(lib.CoreServicesDir, lib.ServiceDefinitionsGenDir)
 		gen.GenInterfaces(lib.AppServicesDir, lib.ServiceDefinitionsGenDir)
+
 		// gen.GenInterfaces(lib.CoreReposDir, lib.RepoDefinitionsGenDir)
 		// gen.GenInterfaces(lib.AppReposDir, lib.RepoDefinitionsGenDir)
 

@@ -137,6 +137,7 @@ func (r *{{.Table.Name}}DAL) CreateMany(modelSlice []*models.{{.Table.Name}}) er
 			result, e = tx.ExecContext(ctx, "{{.InsertSQL}}", {{.InsertArgs}})
 			if e != nil {
 				r.log.Errorf("{{.Table.Name}}.CreateMany([](%d)) (Chunk %d.%d) > %s", len(modelSlice), chunkID, insertID, e.Error())
+				_ = tx.Rollback()
 				break
 			} else {
 				// r.log.Debugf("{{.Table.Name}}.CreateMany([](%d)) (Chunk %d.%d)", len(modelSlice), chunkID, insertID)

@@ -54,15 +54,22 @@ func Cmd(logger *zap.Logger, config *lib.Config, args []string) error {
 	fmt.Println("--")
 	fmt.Println("-- DVC Database Dump Utility")
 
-	if len(args) > 1 {
+	if len(args) > 0 {
 		for len(args) > 0 {
+
 			if args[0] == "-t" || args[0] == "--table" {
+				if len(args) < 2 {
+					return fmt.Errorf("Missing table name after %s", args[0])
+				}
 				tableName = args[1]
 				args = args[2:]
 				continue
 			}
 
 			if args[0] == "-s" || args[0] == "--schema" {
+				if len(args) < 2 {
+					return fmt.Errorf("Missing schema name after %s", args[0])
+				}
 				schemaName = args[1]
 				args = args[2:]
 				fmt.Printf("-- Extracting for database `%s`\n", schemaName)
@@ -83,13 +90,12 @@ func Cmd(logger *zap.Logger, config *lib.Config, args []string) error {
 				continue
 			}
 
-			// if args[0] == "-p" || args[0] == "--path" {
-			// 	outputPath = args[1]
-			// 	args = args[2:]
-			// 	continue
-			// }
+			return fmt.Errorf("Unknown argument: %s", args[0])
 		}
 	}
+
+	// fmt.Println("DUMP! Table: ", tableName, "SCHEMA: ", schemaName, "Schema Only:", schemaOnly)
+	// os.Exit(0)
 
 	var schemaFound = false
 

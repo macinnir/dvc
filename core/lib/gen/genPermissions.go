@@ -187,6 +187,8 @@ func BuildPermissionsGoFile(permissions []PermissionTplType, permissionsFilePath
 		return e
 	}
 
+	fmt.Println("Got here")
+
 	if e = ioutil.WriteFile(permissionsFilePath, formatted, lib.DefaultFileMode); e != nil {
 		fmt.Println("Write file error: ", e.Error())
 		return e
