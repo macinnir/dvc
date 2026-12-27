@@ -869,7 +869,9 @@ func changeColumn(comparison *schema.SchemaComparison, table *schema.Table, loca
 		}
 	}
 
+	// COLUMN_TYPE preserves ENUM labels and their order even when MaxLength is unchanged.
 	if localColumn.DataType != remoteColumn.DataType ||
+		(strings.EqualFold(localColumn.DataType, ColTypeEnum) && localColumn.Type != remoteColumn.Type) ||
 		localColumn.CharSet != remoteColumn.CharSet ||
 		localColumn.Collation != remoteColumn.Collation ||
 		localColumn.MaxLength != remoteColumn.MaxLength ||

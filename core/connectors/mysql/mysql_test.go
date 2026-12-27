@@ -85,6 +85,38 @@ func TestCreateColumnEnum(t *testing.T) {
 	assert.Equal(t, "`foo` ENUM('bar','baz') NOT NULL DEFAULT 'bar'", result)
 }
 
+func TestCreateChangeSQL_EnumOptions(t *testing.T) {
+	s := NewMySQL(&lib.ConfigDatabase{})
+	tables := testassets.TablesNoChange()
+	local := schema.Column{
+		Name:      "State",
+		DataType:  ColTypeEnum,
+		Type:      "enum('new','old','end')",
+		MaxLength: 3,
+		Default:   "new",
+	}
+	remote := local
+	tables[0].Tables["Foo"].Columns["State"] = &local
+	tables[1].Tables["Foo"].Columns["State"] = &remote
+
+	assert.Empty(t, s.CreateChangeSQL(tables[0], tables[1], "Foo").Changes)
+
+	// All of these definitions have the same maximum label length.
+	for _, definition := range []string{
+		"enum('new','old')",
+		"enum('new','old','END')",
+		"enum('new','end','old')",
+	} {
+		remote.Type = definition
+		comparison := s.CreateChangeSQL(tables[0], tables[1], "Foo")
+		require.Len(t, comparison.Changes, 1, "remote type %s", definition)
+		assert.Equal(t, 1, comparison.Alterations)
+		assert.Equal(t, schema.ChangeColumn, comparison.Changes[0].Type)
+		assert.Equal(t, "ALTER TABLE `Foo` CHANGE `State` `State` enum('new','old','end') NOT NULL DEFAULT 'new';",
+			comparison.Changes[0].SQL)
+	}
+}
+
 func TestCreateChangeSQL_NoChanges(t *testing.T) {
 
 	s := NewMySQL(&lib.ConfigDatabase{})
