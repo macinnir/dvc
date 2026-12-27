@@ -1,11 +1,13 @@
 package mysql
 
 import (
+	"database/sql"
 	"testing"
 
 	"github.com/macinnir/dvc/core/connectors/mysql/testassets"
 	"github.com/macinnir/dvc/core/lib"
 	"github.com/macinnir/dvc/core/lib/schema"
+	dumpsql "github.com/macinnir/dvc/core/lib/sql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -83,6 +85,29 @@ func TestCreateColumnEnum(t *testing.T) {
 	column.IsNullable = false
 	result := createColumnSegment(column)
 	assert.Equal(t, "`foo` ENUM('bar','baz') NOT NULL DEFAULT 'bar'", result)
+}
+
+func TestNullableEnumDefaults(t *testing.T) {
+	column := &schema.Column{
+		Name: "State", DataType: ColTypeEnum, IsNullable: true, Type: "enum('','NULL','new')",
+	}
+	dump := &dumpsql.Query{}
+	for _, tc := range []struct {
+		value sql.NullString
+		want  string
+	}{
+		{sql.NullString{}, "NULL"},
+		{sql.NullString{Valid: true}, "''"},
+		{sql.NullString{String: "new", Valid: true}, "'new'"},
+		{sql.NullString{String: "NULL", Valid: true}, "'NULL'"},
+	} {
+		column.Default = columnDefault(column, tc.value)
+		want := "`State` enum('','NULL','new') NULL DEFAULT " + tc.want
+		assert.Equal(t, want, createColumnSegment(column))
+		segment, err := dump.CreateColumn(column)
+		require.NoError(t, err)
+		assert.Equal(t, want, segment)
+	}
 }
 
 func TestCreateChangeSQL_EnumOptions(t *testing.T) {

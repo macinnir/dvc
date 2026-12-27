@@ -185,7 +185,10 @@ func (q *Query) CreateColumn(column *schema.Column) (sql string, e error) {
 	}
 	sql += " NULL"
 
-	if column.DataType == "char" || column.DataType == "varchar" || column.DataType == "enum" {
+	if column.IsNullable && strings.EqualFold(column.DataType, "enum") &&
+		(column.Default == "NULL" || column.Default == "'NULL'") {
+		sql += " DEFAULT " + column.Default
+	} else if column.DataType == "char" || column.DataType == "varchar" || column.DataType == "enum" {
 		sql += fmt.Sprintf(" DEFAULT '%s'", column.Default)
 	} else if len(column.Default) > 0 {
 		sql += fmt.Sprintf(" DEFAULT %s", column.Default)

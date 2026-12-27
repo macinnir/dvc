@@ -204,7 +204,7 @@ func (ss *MySQL) FetchTableColumns(server *schema.Server, databaseName string, t
 		SELECT
 			COLUMN_NAME,
 			-- ORDINAL_POSITION,
-			COALESCE(COLUMN_DEFAULT, '') as COLUMN_DEFAULT,
+			COLUMN_DEFAULT,
 			CASE IS_NULLABLE
 				WHEN 'YES' THEN 1
 				ELSE 0
@@ -235,10 +235,11 @@ func (ss *MySQL) FetchTableColumns(server *schema.Server, databaseName string, t
 
 	for rows.Next() {
 		column := schema.Column{}
+		var defaultValue sql.NullString
 		if e = rows.Scan(
 			&column.Name,
 			// &column.Position,
-			&column.Default,
+			&defaultValue,
 			&column.IsNullable,
 			&column.DataType,
 			&column.MaxLength,
@@ -257,9 +258,7 @@ func (ss *MySQL) FetchTableColumns(server *schema.Server, databaseName string, t
 		column.FmtType = schema.DataTypeToFormatString(&column)
 		column.GoType = schema.DataTypeToGoTypeString(&column)
 
-		if column.Default == "''" {
-			column.Default = ""
-		}
+		column.Default = columnDefault(&column, defaultValue)
 		column.IsString = isString(column.DataType)
 		columns[column.Name] = &column
 	}
@@ -267,6 +266,22 @@ func (ss *MySQL) FetchTableColumns(server *schema.Server, databaseName string, t
 	// fmt("Fetching columns database: %s, table: %s - columns: %d\n", databaseName, tableName, len(columns))
 
 	return
+}
+
+func columnDefault(column *schema.Column, value sql.NullString) string {
+	// Preserve a nullable ENUM's SQL NULL separately from the empty and literal "NULL" labels.
+	if column.IsNullable && strings.EqualFold(column.DataType, ColTypeEnum) {
+		if !value.Valid {
+			return "NULL"
+		}
+		if value.String == "NULL" {
+			return "'NULL'"
+		}
+	}
+	if !value.Valid || value.String == "''" {
+		return ""
+	}
+	return value.String
 }
 
 // CreateChangeSQL generates sql statements based off of comparing two database objects
