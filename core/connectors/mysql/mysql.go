@@ -18,6 +18,8 @@ import (
 
 	// "gopkg.in/guregu/null.v3"
 	"log"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -789,6 +791,9 @@ func dropTable(table *schema.Table) []*schema.SchemaChange {
 	}
 }
 
+// Match whole ENUM members so escaped quotes do not count as empty members.
+var enumMember = regexp.MustCompile(`'([^'\\]|''|\\.)*'`)
+
 // changeColumn returns an alter table sql statement that adds or removes an index from a column
 // if and only if the one (e.g. local) has a column and the other (e.g. remote) does not
 // Truth table
@@ -869,7 +874,13 @@ func changeColumn(comparison *schema.SchemaComparison, table *schema.Table, loca
 		}
 	}
 
+	// Only the full COLUMN_TYPE records the ENUM members and their order.
+	// A snapshot without local members cannot supply a replacement definition.
+	enumChanged := strings.EqualFold(localColumn.DataType, ColTypeEnum) &&
+		localColumn.Type != remoteColumn.Type && enumMember.MatchString(localColumn.Type)
+
 	if localColumn.DataType != remoteColumn.DataType ||
+		enumChanged ||
 		localColumn.CharSet != remoteColumn.CharSet ||
 		localColumn.Collation != remoteColumn.Collation ||
 		localColumn.MaxLength != remoteColumn.MaxLength ||
@@ -1145,8 +1156,11 @@ func createColumnSegment(column *schema.Column) (sql string) {
 	}
 	sql += " NULL"
 
-	// Add single quotes to string default
-	if hasDefaultString(column.DataType) {
+	// FetchTableColumns also represents a missing default as an empty string.
+	// Only emit DEFAULT '' for an ENUM if it allows that value.
+	omitEmptyDefault := column.Default == "" && strings.EqualFold(column.DataType, ColTypeEnum) &&
+		!slices.Contains(enumMember.FindAllString(column.Type, -1), "''")
+	if hasDefaultString(column.DataType) && !omitEmptyDefault {
 
 		defaultString := ""
 		// Just use the NULL default (instead of a null string) if the field is nullable and the default is NULL
