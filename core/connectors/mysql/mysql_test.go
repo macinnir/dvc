@@ -85,6 +85,18 @@ func TestCreateColumnEnum(t *testing.T) {
 	assert.Equal(t, "`foo` ENUM('bar','baz') NOT NULL DEFAULT 'bar'", result)
 }
 
+func TestCreateColumnEnumEmptyDefault(t *testing.T) {
+	column := &schema.Column{Name: "foo", DataType: "enum", Type: "enum('yes','no')"}
+	assert.Equal(t, "`foo` enum('yes','no') NOT NULL", createColumnSegment(column))
+
+	column.IsNullable = true
+	column.Type = "enum('can''t','yes')"
+	assert.Equal(t, "`foo` enum('can''t','yes') NULL", createColumnSegment(column))
+
+	column.Type = "enum('yes','')"
+	assert.Equal(t, "`foo` enum('yes','') NULL DEFAULT ''", createColumnSegment(column))
+}
+
 func TestCreateChangeSQL_NoChanges(t *testing.T) {
 
 	s := NewMySQL(&lib.ConfigDatabase{})
@@ -140,6 +152,50 @@ func TestCreateChangeSQL_ChangeVarcharColumnSize(t *testing.T) {
 	assert.Equal(t, schema.ChangeColumn, comparison.Changes[0].Type)
 	assert.Equal(t, "ALTER TABLE `Foo` CHANGE `Name` `Name` varchar(200) NOT NULL DEFAULT '';", comparison.Changes[0].SQL)
 
+}
+
+func TestCreateChangeSQL_EnumOptions(t *testing.T) {
+	s := NewMySQL(&lib.ConfigDatabase{})
+	const statusType = "enum('open','hold','done')"
+
+	for _, test := range []struct {
+		name       string
+		localType  string
+		remoteType string
+		wantChange bool
+	}{
+		{"added", statusType, "enum('open','hold')", true},
+		{"reordered", statusType, "enum('open','done','hold')", true},
+		{"case changed", statusType, "enum('open','hold','Done')", true},
+		{"unchanged", statusType, statusType, false},
+		{"missing local type", "", statusType, false},
+		{"missing local options", "enum", statusType, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			local := schema.Column{
+				Name:      "Status",
+				DataType:  "enum",
+				Type:      test.localType,
+				MaxLength: 4,
+				Default:   "open",
+			}
+			remote := local
+			remote.Type = test.remoteType
+			tables := testassets.TablesNoChange()
+			tables[0].Tables["Foo"].Columns["Status"] = &local
+			tables[1].Tables["Foo"].Columns["Status"] = &remote
+
+			comparison := s.CreateChangeSQL(tables[0], tables[1], "Foo")
+			if !test.wantChange {
+				assert.Empty(t, comparison.Changes)
+				return
+			}
+			require.Len(t, comparison.Changes, 1)
+			assert.Equal(t, 1, comparison.Alterations)
+			assert.Equal(t, schema.ChangeColumn, comparison.Changes[0].Type)
+			assert.Equal(t, "ALTER TABLE `Foo` CHANGE `Status` `Status` enum('open','hold','done') NOT NULL DEFAULT 'open';", comparison.Changes[0].SQL)
+		})
+	}
 }
 
 func TestCreateChangeSQL_AddColumn(t *testing.T) {
