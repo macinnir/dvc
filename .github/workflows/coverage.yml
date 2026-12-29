@@ -1,0 +1,34 @@
+name: Code Coverage
+
+# Trigger this workflow on every push or pull request to main
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-and-cover:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Download your repo's code onto the virtual machine
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Set up your language runtime (swap for setup-node, setup-dotnet, etc.)
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      # 3. Run tests and output a coverage file
+      - name: Run tests with coverage
+        run: go test -coverprofile=coverage.out ./...
+
+      # 4. Upload the coverage file to Codecov
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage.out
