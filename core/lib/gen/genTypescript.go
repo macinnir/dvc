@@ -169,7 +169,7 @@ func ColumnMapToNames(columns map[string]string) []string {
 }
 
 func TSFileHeader(sb io.Writer, name string) {
-	fmt.Fprintf(sb, `/**
+	fmt.Fprint(sb, `/**
  * Generated Code; DO NOT EDIT
  *
  * `+name+`

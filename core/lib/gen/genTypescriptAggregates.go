@@ -209,7 +209,7 @@ func (tg *TypescriptGenerator) GenerateTypescriptDefaults(sb io.Writer, objectNa
 			// 	fmt.Println("\tEmbedded default for ", objectName, " field ", name, " type ", fieldType, " default ", typescriptDefault)
 			// }
 
-			fmt.Fprintf(sb, "\t..."+typescriptDefault+",\n")
+			fmt.Fprint(sb, "\t..."+typescriptDefault+",\n")
 
 			// tg.GenerateTypescriptDefaults(sb, fieldType)
 			continue
@@ -221,7 +221,7 @@ func (tg *TypescriptGenerator) GenerateTypescriptDefaults(sb io.Writer, objectNa
 		}
 
 		defaultVal := schema.GoTypeToTypescriptDefault(columns[columnNames[k]])
-		fmt.Fprintf(sb, "\t"+columnNames[k]+": "+defaultVal+",\n")
+		fmt.Fprint(sb, "\t"+columnNames[k]+": "+defaultVal+",\n")
 	}
 
 }

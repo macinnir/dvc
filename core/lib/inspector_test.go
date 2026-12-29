@@ -85,7 +85,8 @@ func TestMethod_GetLines(t *testing.T) {
 func TestParseStruct(t *testing.T) {
 	methods, imports, typeDoc := ParseStruct(src, "Person", true, true, "")
 
-	assert.Equal(t, "Name() (string)", methods[0].Code)
+	// Methods are sorted by name
+	assert.Equal(t, "Age() (int)", methods[0].Code)
 
 	imp := imports[0]
 	trimmedImp := strings.TrimSpace(imp)
