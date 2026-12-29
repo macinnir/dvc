@@ -80,3 +80,29 @@ func TestRequireConstructor(t *testing.T) {
 		}
 	}
 }
+
+func TestGenImportNames(t *testing.T) {
+	columns := map[string]string{
+		"User":       "models.User",
+		"UserDTO":    "dtos.UserDTO",
+		"CustomType": "CustomType",
+	}
+
+	wantImportNames := []string{"CustomType", "User", "UserDTO"}
+
+	importNames, imported := genImportNames(columns)
+
+	if len(importNames) != len(wantImportNames) {
+		t.Errorf("Expected %d import names, got %d", len(wantImportNames), len(importNames))
+	}
+
+	for i, name := range importNames {
+		// Ensure alphabetical order of import names
+		if name != wantImportNames[i] {
+			t.Errorf("Expected import name %q at index %d, got %q", wantImportNames[i], i, name)
+		}
+		if _, ok := imported[name]; !ok {
+			t.Errorf("Expected imported map to contain %q", name)
+		}
+	}
+}
