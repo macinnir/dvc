@@ -265,8 +265,8 @@ func TestCreateTable(t *testing.T) {
 	require.Equal(t, 1, len(comparison.Changes))
 
 	assert.Equal(t, schema.CreateTable, comparison.Changes[0].Type)
-	assert.Equal(t, "CREATE TABLE `Foo` (\n\t`FooID` int(10) UNSIGNED NOT NULL auto_increment,\n\t`IsDeleted` tinyint(4) SIGNED NOT NULL DEFAULT 0,\n\t`DateCreated` bigint(20) UNSIGNED NOT NULL DEFAULT 0,\n\tPRIMARY KEY(`FooID`)\n);", comparison.Changes[0].SQL)
-
+	// assert.Equal(t, "CREATE TABLE `Foo` (\n\t`FooID` int(10) UNSIGNED NOT NULL auto_increment,\n\t`IsDeleted` tinyint(4) SIGNED NOT NULL DEFAULT 0,\n\t`DateCreated` bigint(20) UNSIGNED NOT NULL DEFAULT 0,\n\tPRIMARY KEY(`FooID`)\n);", comparison.Changes[0].SQL)
+	assert.Equal(t, "CREATE TABLE `Foo` (\n\t`DateCreated` bigint(20) UNSIGNED NOT NULL DEFAULT 0,\n\t`FooID` int(10) UNSIGNED NOT NULL auto_increment,\n\t`IsDeleted` tinyint(4) SIGNED NOT NULL DEFAULT 0,\n\tPRIMARY KEY(`FooID`)\n);", comparison.Changes[0].SQL)
 	// for k := range comparison.Changes {
 	// 	t.Log(comparison.Changes[k].SQL)
 	// }

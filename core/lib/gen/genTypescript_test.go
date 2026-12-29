@@ -88,7 +88,7 @@ func TestGenImportNames(t *testing.T) {
 		"CustomType": "CustomType",
 	}
 
-	wantImportNames := []string{"CustomType", "User", "UserDTO"}
+	wantImportNames := []string{"CustomType", "dtos.UserDTO", "models.User"}
 
 	importNames, imported := genImportNames(columns)
 

@@ -99,7 +99,7 @@ func (c *CLITable) String() string {
 	totalWidth++
 
 	s := ""
-	s += fmt.Sprintf("+" + strings.Repeat("-", totalWidth-2) + "+\n")
+	s += "+" + strings.Repeat("-", totalWidth-2) + "+\n"
 	for n := range c.rows {
 
 		for col := range c.rows[n] {
@@ -110,12 +110,12 @@ func (c *CLITable) String() string {
 
 		if n == 0 {
 
-			s += fmt.Sprintf("+" + strings.Repeat("-", totalWidth-2) + "+")
+			s += "+" + strings.Repeat("-", totalWidth-2) + "+"
 
 			s += fmt.Sprint("\n")
 		}
 	}
-	s += fmt.Sprintf("+" + strings.Repeat("-", totalWidth-2) + "+")
+	s += "+" + strings.Repeat("-", totalWidth-2) + "+"
 
 	return s
 }
