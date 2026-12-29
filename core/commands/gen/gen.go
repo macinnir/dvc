@@ -8,6 +8,9 @@ import (
 	"github.com/macinnir/dvc/core/lib/cache"
 	"github.com/macinnir/dvc/core/lib/fetcher"
 	"github.com/macinnir/dvc/core/lib/gen"
+	"github.com/macinnir/dvc/core/lib/gen/dal"
+	"github.com/macinnir/dvc/core/lib/gen/genutil"
+	"github.com/macinnir/dvc/core/lib/gen/model"
 	"github.com/macinnir/dvc/core/lib/schema"
 	"go.uber.org/zap"
 )
@@ -48,7 +51,7 @@ func Cmd(log *zap.Logger, config *lib.Config, args []string) error {
 
 		var schemaList, _ = schema.LoadLocalSchemas()
 		var changedTables []*schema.Table
-		changedTables, e = gen.GetChangedTables(schemaList, tableCache, force)
+		changedTables, e = genutil.GetChangedTables(schemaList, tableCache, force)
 		if e != nil {
 			return e
 		}
@@ -61,48 +64,78 @@ func Cmd(log *zap.Logger, config *lib.Config, args []string) error {
 		if clean {
 
 			// Clean Models
-			e = gen.CleanFiles("go models", lib.ModelsGenDir, schemaList, "", "")
+			e = genutil.CleanFiles("go models", lib.ModelsGenDir, schemaList, "", "")
 			if e != nil {
 				return e
 			}
 
 			// Clean Typescript
-			e = gen.CleanFiles("typescript models", config.TypescriptModelsPath, schemaList, "", "")
+			e = genutil.CleanFiles("typescript models", config.TypescriptModelsPath, schemaList, "", "")
 			if e != nil {
 				return e
 			}
 
 			// Clean DALs
-			e = gen.CleanFiles("go dals", lib.DalsGenDir, schemaList, "", "DAL")
+			e = genutil.CleanFiles("go dals", lib.DalsGenDir, schemaList, "", "DAL")
 			if e != nil {
 				return e
 			}
 
 			// Clean DAL Interfaces
-			e = gen.CleanFiles("go dal interfaces", lib.DALDefinitionsGenDir, schemaList, "I", "DAL")
+			e = genutil.CleanFiles("go dal interfaces", lib.DALDefinitionsGenDir, schemaList, "I", "DAL")
 			if e != nil {
 				return e
 			}
 		}
 
 		if len(changedTables) > 0 {
-			gen.GenModels(changedTables, config)
+			model.GenModels(changedTables, config)
 		}
 
 		if len(changedTables) > 0 {
-			gen.GenDALs(changedTables, config)
-			if e = gen.GenerateDALsBootstrapFile(config, schemaList); e != nil {
+
+			if e = dal.GenDALs(changedTables, config); e != nil {
+				return e
+			}
+
+			if e = dal.GenerateDALsBootstrapFile(config, schemaList); e != nil {
 				return e
 			}
 		}
 
-		gen.GenAppBootstrapFile(config.BasePackage)
+		if len(changedTables) > 0 {
+
+			var cacheConfigs = config.Cache
+
+			if cacheConfigs == nil {
+				cacheConfigs = map[string]*lib.CacheConfig{}
+			}
+
+			var coreCacheConfig = map[string]*lib.CacheConfig{}
+			if coreCacheConfig, e = lib.LoadCoreCacheFile(); e == nil {
+				for tableName := range coreCacheConfig {
+					cacheConfigs[tableName] = coreCacheConfig[tableName]
+				}
+			}
+
+			gen.GenCaches(changedTables, config.BasePackage, cacheConfigs)
+			gen.GenerateCacheBootstrapFile(config.BasePackage, cacheConfigs)
+			gen.GenCacheInterfaces(config.BasePackage, changedTables, cacheConfigs)
+
+			gen.GenRepos(config.BasePackage, changedTables, cacheConfigs)
+			gen.GenRepoBootstrapFile(config.BasePackage, cacheConfigs)
+			gen.GenRepoInterfaces(config.BasePackage, changedTables, cacheConfigs)
+		}
+
+		// gen.GenAppBootstrapFile(config.BasePackage)
 		if len(changedTables) > 0 {
 			gen.GenInterfaces(lib.DalsGenDir, lib.DALDefinitionsGenDir)
 		}
-
 		gen.GenInterfaces(lib.CoreServicesDir, lib.ServiceDefinitionsGenDir)
 		gen.GenInterfaces(lib.AppServicesDir, lib.ServiceDefinitionsGenDir)
+
+		// gen.GenInterfaces(lib.CoreReposDir, lib.RepoDefinitionsGenDir)
+		// gen.GenInterfaces(lib.AppReposDir, lib.RepoDefinitionsGenDir)
 
 		// Routes
 		cf := fetcher.NewControllerFetcher()
@@ -117,7 +150,7 @@ func Cmd(log *zap.Logger, config *lib.Config, args []string) error {
 			return e
 		}
 
-		fmt.Printf("###### Found %d permissions\n", len(routes.Permissions))
+		// fmt.Printf("###### Found %d permissions\n", len(routes.Permissions))
 
 		tplPermissions := gen.BuildTplPermissions(routes.Permissions)
 
@@ -151,7 +184,11 @@ func Cmd(log *zap.Logger, config *lib.Config, args []string) error {
 			return e
 		}
 
-		gen.GenAPIDocs(config, routes)
+		// gen.GenAPIDocs(config, routes)
+
+		// if e := gen.GenAPIData(config, routes); e != nil {
+		// 	return e
+		// }
 
 		if e := gen.GenTSRoutes(controllers, config); e != nil {
 			return e
@@ -215,7 +252,7 @@ func Cmd(log *zap.Logger, config *lib.Config, args []string) error {
 			return e
 		}
 
-		gen.GenAPIDocs(config, r)
+		// gen.GenAPIDocs(config, r)
 
 	// case "tsdtos":
 	// 	fmt.Println("Generating Typescript DTOs")

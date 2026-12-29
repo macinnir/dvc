@@ -46,6 +46,10 @@ func (tu *testUser) SettingMgr() *types.SettingsManager {
 	return nil
 }
 
+func (tu *testUser) RoleName() string {
+	return ""
+}
+
 func TestHasPerm(t *testing.T) {
 	req := &request.Request{
 		Method: "GET",

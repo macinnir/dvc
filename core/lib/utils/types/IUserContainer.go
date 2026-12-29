@@ -15,4 +15,6 @@ type IUserContainer interface {
 	Permissions() []string
 	// SettingMgr returns the settings implementation for a user
 	SettingMgr() *SettingsManager
+	// RoleName returns the role of the user
+	RoleName() string
 }

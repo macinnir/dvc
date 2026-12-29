@@ -7,7 +7,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/macinnir/dvc/core/lib"
@@ -144,7 +143,7 @@ func fetchSrcFilesForInterfaces(srcDir string) ([]string, error) {
 		}
 
 		// Skip over test files
-		if baseName[len(baseName)-5:] == "_test" {
+		if len(baseName) > 5 && baseName[len(baseName)-5:] == "_test" {
 			continue
 		}
 
@@ -157,11 +156,12 @@ func fetchSrcFilesForInterfaces(srcDir string) ([]string, error) {
 
 func GenInterfaces(srcDir, destDir string) error {
 
-	fmt.Println("Generating interface files from", srcDir, " => ", destDir)
+	// TODO Verbose flag
+	// fmt.Println("Generating interface files from", srcDir, " => ", destDir)
 
 	lib.EnsureDir(destDir)
 
-	var start = time.Now()
+	// var start = time.Now()
 	var e error
 	var generatedInterfaces = 0
 	var files []string
@@ -187,6 +187,7 @@ func GenInterfaces(srcDir, destDir string) error {
 
 	var genInterfaceMap = map[string]struct{}{}
 	for k := range files {
+
 		var srcFile = files[k]
 		baseName := filepath.Base(srcFile)
 		var structName = baseName[0 : len(baseName)-3]
@@ -201,6 +202,7 @@ func GenInterfaces(srcDir, destDir string) error {
 		}
 
 		destFile := path.Join(destSubDir, interfaceName+".go")
+		// fmt.Println("Generating interface for ", srcFile, "to path", destFile)
 		genInterfaceMap[destFile] = struct{}{}
 		// fmt.Println("Generating", destFile)
 		GenInterface2(structName, srcFile, packageName, interfaceName, destSubDir, destFile)
@@ -213,7 +215,8 @@ func GenInterfaces(srcDir, destDir string) error {
 	// 	}
 	// }
 
-	fmt.Printf("Generated %d interfaces to %s in %f seconds\n", generatedInterfaces, destDir, time.Since(start).Seconds())
+	// TODO Verbose flag
+	// fmt.Printf("Generated %d interfaces to %s in %f seconds\n", generatedInterfaces, destDir, time.Since(start).Seconds())
 
 	return nil
 
@@ -277,6 +280,7 @@ func genInterface(
 	var typeDoc string
 
 	methods, imports, parsedTypeDoc := lib.ParseStruct(src, structType, copyDocuments, copyTypeDoc, pkgName)
+
 	for _, m := range methods {
 		if _, ok := mset[m.Code]; !ok {
 			allMethods = append(allMethods, m.Lines()...)

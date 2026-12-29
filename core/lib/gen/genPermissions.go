@@ -10,7 +10,6 @@ import (
 	"path"
 	"sort"
 	"text/template"
-	"time"
 	"unicode"
 
 	"github.com/macinnir/dvc/core/lib"
@@ -68,11 +67,12 @@ func LoadPermissionsFromJSON() map[string]string {
 // 0.000568
 func GenTSPerms(config *lib.Config, permissions []PermissionTplType) (e error) {
 
-	var start = time.Now()
+	// var start = time.Now()
 	lib.EnsureDir(config.TypescriptPermissionsPath)
 	var tsPermissionsPath = path.Join(config.TypescriptPermissionsPath, "permissions.ts")
 	BuildTypescriptPermissions(permissions, tsPermissionsPath)
-	fmt.Printf("Generated %d ts permissions to %s in %f seconds\n", len(permissions), tsPermissionsPath, time.Since(start).Seconds())
+	// TODO Verbose flag
+	// fmt.Printf("Generated %d ts permissions to %s in %f seconds\n", len(permissions), tsPermissionsPath, time.Since(start).Seconds())
 
 	return
 }
@@ -80,19 +80,21 @@ func GenTSPerms(config *lib.Config, permissions []PermissionTplType) (e error) {
 // 0.018100
 // 0.000900
 func GenGoPerms(config *lib.Config, permissions []PermissionTplType) (e error) {
-	var start = time.Now()
+	// var start = time.Now()
 	var permissionsFilePath = path.Join(lib.GoPermissionsDir, "permissions.go")
 	BuildPermissionsGoFile(permissions, permissionsFilePath)
-	fmt.Printf("Generated %d go permissions to %s in %f seconds\n", len(permissions), permissionsFilePath, time.Since(start).Seconds())
+	// TODO Verbose flag
+	// fmt.Printf("Generated %d go permissions to %s in %f seconds\n", len(permissions), permissionsFilePath, time.Since(start).Seconds())
 	return
 }
 
-var goPermissionsFileTemplate = template.Must(template.New("go-permissions-file").Parse(`// Generated Code; DO NOT EDIT.
+var goPermissionsTpl = `// Generated Code; DO NOT EDIT.
 
 package permissions
 
 import (
 	"github.com/macinnir/dvc/core/lib/utils"
+	"sort"
 )
 
 const (
@@ -102,7 +104,7 @@ const (
 	{{end}}
 )
 
-// Permissions returns a slice of permissions 
+// Permissions returns a slice of permissions?
 func Permissions() map[utils.Permission]string {
 
 	return map[utils.Permission]string {
@@ -111,7 +113,31 @@ func Permissions() map[utils.Permission]string {
 	}
 
 }
-`))
+
+// PermissionsList returns a slice of permissions and descriptions
+func PermissionsList() [][]string {
+	permissionMap := Permissions()
+	perms := make([]string, 0, len(permissionMap))
+	descriptions := map[string]string{}
+	for k := range permissionMap {
+		perms = append(perms, string(k))
+		descriptions[string(k)] = permissionMap[k]
+	}
+
+	sort.Strings(perms)
+
+	var p = [][]string{}
+	for k := range perms {
+
+		p = append(p, []string{
+			perms[k], descriptions[perms[k]],
+		})
+
+	}
+
+	return p
+}
+`
 
 type PermissionTplType struct {
 	Title       string
@@ -152,6 +178,7 @@ func BuildPermissionsGoFile(permissions []PermissionTplType, permissionsFilePath
 
 	var buffer = bytes.Buffer{}
 
+	var goPermissionsFileTemplate = template.Must(template.New("go-permissions-file2").Parse(goPermissionsTpl))
 	goPermissionsFileTemplate.Execute(&buffer, tplVals)
 
 	var formatted []byte
@@ -159,6 +186,8 @@ func BuildPermissionsGoFile(permissions []PermissionTplType, permissionsFilePath
 		fmt.Println("Format Error:", e.Error())
 		return e
 	}
+
+	fmt.Println("Got here")
 
 	if e = ioutil.WriteFile(permissionsFilePath, formatted, lib.DefaultFileMode); e != nil {
 		fmt.Println("Write file error: ", e.Error())

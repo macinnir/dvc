@@ -8,7 +8,6 @@ import (
 	"os"
 	"path"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/macinnir/dvc/core/lib"
@@ -29,7 +28,7 @@ func NewTypescriptGenerator(config *lib.Config, routes *lib.RoutesJSONContainer)
 
 func (tg *TypescriptGenerator) CleanTypescriptAggregates() error {
 
-	var start = time.Now()
+	// var start = time.Now()
 	var e error
 	var files []os.FileInfo
 	var removedCount = 0
@@ -58,7 +57,8 @@ func (tg *TypescriptGenerator) CleanTypescriptAggregates() error {
 
 	}
 
-	fmt.Printf("Removed %d typescript Aggregates from `%s` in %f seconds\n", removedCount, tg.config.TypescriptAggregatesPath, time.Since(start).Seconds())
+	// TODO Verbose mode
+	// fmt.Printf("Removed %d typescript Aggregates from `%s` in %f seconds\n", removedCount, tg.config.TypescriptAggregatesPath, time.Since(start).Seconds())
 
 	return nil
 }
@@ -66,31 +66,28 @@ func (tg *TypescriptGenerator) CleanTypescriptAggregates() error {
 // 0.008535
 func (tg *TypescriptGenerator) GenerateTypescriptAggregates() error {
 
-	var start = time.Now()
+	// var start = time.Now()
 	var generatedCount = 0
 
 	lib.EnsureDir(tg.config.TypescriptAggregatesPath)
 
 	for name := range tg.routes.Aggregates {
+		// fmt.Println("Generating Typescript Aggregate:", name)
 		tsDTOBytes, e := tg.GenerateTypescriptAggregate(name)
 		if e != nil {
 			fmt.Println("ERROR:", e.Error())
 			return e
 		}
 		dest := path.Join(tg.config.TypescriptAggregatesPath, name+".ts")
-		f, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY, lib.DefaultFileMode)
+		err := os.WriteFile(dest, tsDTOBytes, lib.DefaultFileMode)
 		if err != nil {
 			panic(err)
 		}
-		if _, err = f.Write(tsDTOBytes); err != nil {
-			panic(err)
-		}
-		f.Close()
-		// ioutil.WriteFile(dest, []byte(str), 0777)
 		generatedCount++
 	}
 
-	fmt.Printf("Generated %d typescript Aggregates from `%s` in %f seconds\n", generatedCount, tg.config.TypescriptAggregatesPath, time.Since(start).Seconds())
+	// TODO Verbose
+	// fmt.Printf("Generated %d typescript Aggregates from `%s` in %f seconds\n", generatedCount, tg.config.TypescriptAggregatesPath, time.Since(start).Seconds())
 
 	return nil
 }
@@ -99,7 +96,6 @@ func (tg *TypescriptGenerator) GenerateTypescriptAggregates() error {
 func (tg *TypescriptGenerator) GenerateTypescriptAggregate(name string) ([]byte, error) {
 
 	columns := tg.routes.Aggregates[name]
-
 	var buf bytes.Buffer
 
 	TSFileHeader(&buf, name)
@@ -135,12 +131,13 @@ export type ` + name + ` = `)
 
 func (tg *TypescriptGenerator) ExtractColumns(goType string) map[string]string {
 
+	// Remove pointer if it exists
 	if goType[0:1] == "*" {
 		goType = goType[1:]
 	}
 
 	// fmt.Println("GoType", goType)
-	// if goType == "CustomerAggregate" {
+	// if goType == "FocusedCollectionAggregate" {
 	// 	fmt.Println(goType, " --> ", goType[len(goType)-9:])
 	// }
 
@@ -150,6 +147,9 @@ func (tg *TypescriptGenerator) ExtractColumns(goType string) map[string]string {
 
 	if len(goType) > 9 && goType[len(goType)-9:] == "Aggregate" {
 		cols := tg.routes.Aggregates[goType]
+		if goType == "FocusedCollectionAggregate" {
+			fmt.Println("Extracted columns for ", goType, " are ", cols)
+		}
 		// fmt.Println("Got here", goType, len(cols))
 		// if !ok {
 		// 	fmt.Println("Nope")
@@ -177,6 +177,9 @@ func (tg *TypescriptGenerator) GenerateTypescriptFields(sb io.Writer, objectName
 		}
 
 		goType := columns[columnNames[k]]
+		if objectName == "FocusCollectionAggregate" {
+			fmt.Println("Generating field ", name, " of type ", goType, " for object ", objectName)
+		}
 		fieldType := schema.GoTypeToTypescriptString(goType)
 
 		if len(name) > 9 && name[0:9] == "#embedded" {
@@ -192,7 +195,6 @@ func (tg *TypescriptGenerator) GenerateTypescriptFields(sb io.Writer, objectName
 func (tg *TypescriptGenerator) GenerateTypescriptDefaults(sb io.Writer, objectName string) {
 
 	columns := tg.ExtractColumns(objectName)
-
 	columnNames := ColumnMapToNames(columns)
 
 	for k := range columnNames {
@@ -201,11 +203,19 @@ func (tg *TypescriptGenerator) GenerateTypescriptDefaults(sb io.Writer, objectNa
 		fieldType := schema.GoTypeToTypescriptString(goType)
 
 		if len(name) > 9 && name[0:9] == "#embedded" {
-			fmt.Fprintf(sb, "\t..."+schema.GoTypeToTypescriptDefault(fieldType)+",\n")
+
+			typescriptDefault := schema.GoTypeToTypescriptDefault(fieldType)
+			// if objectName == "QuestionAggregate" {
+			// 	fmt.Println("\tEmbedded default for ", objectName, " field ", name, " type ", fieldType, " default ", typescriptDefault)
+			// }
+
+			fmt.Fprintf(sb, "\t..."+typescriptDefault+",\n")
+
 			// tg.GenerateTypescriptDefaults(sb, fieldType)
 			continue
 		}
 
+		// Public properties only
 		if !unicode.IsUpper(rune(name[0])) {
 			continue
 		}

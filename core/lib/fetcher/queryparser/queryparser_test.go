@@ -103,6 +103,7 @@ func TestParseQuery(t *testing.T) {
 		{"fooID={fooID:[0-9]+}", "fooID", "int64", "[0-9]+"},
 		{"barID={barID:[a-zA-Z]+}", "barID", "string", "[a-zA-Z]+"},
 		{"bazID={bazID:-?[0-9]+}", "bazID", "int64", "-?[0-9]+"},
+		{"fooID={fooID:[0-9=]+}", "fooID", "string", "[0-9=]+"},
 		{"quuxID=123", "quuxID", "int64", ""},
 		{"quux=foo", "quux", "string", ""},
 	}

@@ -14,9 +14,9 @@ import (
 	"regexp"
 	"strings"
 	"text/template"
-	"time"
 
 	"github.com/macinnir/dvc/core/lib"
+	"github.com/macinnir/dvc/core/lib/gen/genutil"
 	"github.com/macinnir/dvc/core/lib/schema"
 )
 
@@ -37,7 +37,7 @@ type Controllers struct {
 }
 
 // NewControllers bootstraps all of the controller modules 
-func NewControllers(s *services.App, r request.IResponseLogger) *Controllers {
+func NewControllers(s *types.App, r request.IResponseLogger) *Controllers {
 	return &Controllers {
 		{{ range .Controllers }}
 		{{.Title}}: {{.Name}}.NewControllers(s, r),{{ end }} 
@@ -79,7 +79,7 @@ func GenControllerBootstrap(basePackageName string, dirs []string) string {
 		}
 	}
 
-	vals.Imports[len(dirs)] = path.Join(basePackageName, "gen/definitions/services")
+	vals.Imports[len(dirs)] = path.Join(basePackageName, "core/app/types")
 	vals.Imports[len(dirs)+1] = "github.com/macinnir/dvc/core/lib/utils/request"
 
 	var buf bytes.Buffer
@@ -112,7 +112,12 @@ func LoadRoutes(config *lib.Config) (*lib.RoutesJSONContainer, error) {
 	return routes, nil
 }
 
-var goRoutesTemplate = template.Must(template.New("go-routes-file").Parse(`// Generated Code; DO NOT EDIT.
+var goRoutesTemplate = template.Must(
+	template.New("go-routes-file").
+		Funcs(template.FuncMap{
+			"hasPrefix": strings.HasPrefix,
+		}).
+		Parse(`// Generated Code; DO NOT EDIT.
 
 package routes
 
@@ -123,10 +128,10 @@ import (
 )
 
 // MapRoutesToControllers maps the routes to the controllers
-func MapRoutesToControllers(r *mux.Router, app *services.App, res request.IResponseLogger) {
+func MapRoutesToControllers(r *mux.Router, app *types.App, res request.IResponseLogger) {
 
-	var auth = app.Integrations.Auth
-	var log = app.Integrations.Log
+	var auth = app.Auth
+	var log = app.Providers.Logger
 	var c = NewControllers(app, res)
 
 	{{range .Controllers}}
@@ -138,16 +143,11 @@ func MapRoutesToControllers(r *mux.Router, app *services.App, res request.IRespo
 	// {{.Package}}.{{.Controller}}.{{.Name}}
 	// {{.Method}} {{.Raw}}{{if not .IsAuth}}
 	// @anonymous{{else}}{{if eq (len .Permission) 0}}
-	// @anyone{{end}}{{end}}
-	r.Handle("{{.Path}}", {{ if .IsAuth }}auth.AuthMiddleware{{ else }}auth.AnonMiddleware{{ end }}(func(w http.ResponseWriter, req *request.Request) {
+	// @anyone{{else}}
+	// @permission {{.Permission}}{{end}}{{end}}
+	r.Handle("{{.Path}}", {{ if .IsAuth }}auth.AuthMiddleware({{ if gt (len .Permission) 0 }}permissions.{{.Permission}}{{ else }}""{{end}},{{ else }}auth.AnonMiddleware({{ end }}func(w http.ResponseWriter, req *request.Request) {
 
 		log.Debug("ROUTE: {{.Method}} {{.Path}} => {{.Name}}")
-
-		{{ if and .IsAuth (gt (len .Permission) 0) }}// Requires permission {{.Permission}} 
-		if !utils.HasPerm(req, req.User, permissions.{{.Permission}}) {
-			res.Forbidden(req, w)
-			return
-		}{{end}}
 {{if gt (len .BodyType) 0}}
 		// Parse the body of type {{.BodyType}} 
 		var body = &{{.BodyType}}{}
@@ -163,16 +163,20 @@ func MapRoutesToControllers(r *mux.Router, app *services.App, res request.IRespo
 		{{range .Queries}}
 		// Query Arg {{.VariableName}}
 		// {{.Pattern}}{{if eq .Type "int64"}}
-		var {{.VariableName}} = req.ArgInt64("{{.VariableName}}",{{ if eq .Pattern "-?[0-9]+" }}-1{{else}}0{{end}}){{else}}
-		var {{.VariableName}} = req.Arg("{{.VariableName}}", ""){{end}}{{end}}
-
+		var {{.VariableName}} = req.ArgInt64("{{.VariableName}}",{{ if eq .Pattern "-?[0-9]+" }}-1{{else}}0{{end}})
+	{{else}}
+		{{if hasPrefix .Pattern "-?" }}var {{.VariableName}} = req.RootRequest.URL.Query().Get("{{.VariableName}}")
+		{{else}}var {{.VariableName}} = req.Arg("{{.VariableName}}", "")
+		{{end}}
+	{{end}}{{end}}
 		c.{{.Package}}.{{.Controller}}.{{.Name}}(w, req{{range .Params}}, {{.Name}}{{end}}{{range .Queries}}, {{.VariableName}}{{end}}{{if gt (len .BodyType) 0}}, body{{end}})
-
 	})).
-		Methods("{{.Method}}").{{if gt (len .Queries) 0}}
-		Queries({{range .Queries}}
-			"{{.VariableName}}", "{{.ValueRaw}}",{{end}}
-		).{{end}}
+		Methods("{{.Method}}").
+		{{if gt (len .RequiredQueries) 0}}
+			Queries({{range .RequiredQueries}}
+				"{{.VariableName}}", "{{.ValueRaw}}",{{end}}			
+			).
+		{{end}}
 		Name("{{.Name}}")
 	{{end}}
 	{{end}}
@@ -192,19 +196,16 @@ type RoutesTplValues struct {
 func GenRoutesAndPermissions(schemaList *schema.SchemaList, controllers []*lib.Controller, dirs []string, config *lib.Config) (*lib.RoutesJSONContainer, error) {
 
 	var buf bytes.Buffer
-	var start = time.Now()
+	// var start = time.Now()
 	var e error
 
 	var routesTplValues = RoutesTplValues{
 		Imports: []string{
-			// path.Join(config.BasePackage, config.Dirs.IntegrationInterfaces),
-			// path.Join(config.BasePackage, config.Dirs.Aggregates),
 			"net/http",
 			"github.com/gorilla/mux",
 			lib.LibRequests,
-			path.Join(config.BasePackage, lib.ServicesDir),
+			path.Join(config.BasePackage, "core/app/types"),
 			path.Join(config.BasePackage, lib.CoreDTOsDir),
-			lib.LibUtils,
 			path.Join(config.BasePackage, lib.GoPermissionsDir),
 		},
 		AppDTOsPath: path.Join(config.BasePackage, lib.AppDTOsDir),
@@ -213,9 +214,10 @@ func GenRoutesAndPermissions(schemaList *schema.SchemaList, controllers []*lib.C
 	goRoutesTemplate.Execute(&buf, routesTplValues)
 	lib.EnsureDir(filepath.Dir(lib.RoutesBootstrapFile))
 	ioutil.WriteFile(lib.RoutesBootstrapFile, buf.Bytes(), 0777)
-	fmt.Printf("Generated routes bootstrap file to `%s` in %f seconds\n", lib.RoutesBootstrapFile, time.Since(start).Seconds())
+	// TODO Verbose mode
+	// fmt.Printf("Generated routes bootstrap file to `%s` in %f seconds\n", lib.RoutesBootstrapFile, time.Since(start).Seconds())
 
-	start = time.Now()
+	// start = time.Now()
 	// DTOS
 	dtos := genDTOSMap(lib.CoreDTOsDir)
 	appDTOs := genDTOSMap(lib.AppDTOsDir)
@@ -233,6 +235,11 @@ func GenRoutesAndPermissions(schemaList *schema.SchemaList, controllers []*lib.C
 
 	var permissions = map[string]string{}
 	permissions, e = FetchAllPermissionsFromControllers(controllers)
+	for _, p := range permissions {
+		if p == "GetBandChanges" {
+			fmt.Println(p)
+		}
+	}
 
 	if e != nil {
 		return nil, e
@@ -256,14 +263,15 @@ func GenRoutesAndPermissions(schemaList *schema.SchemaList, controllers []*lib.C
 
 	routesJSON, _ := json.MarshalIndent(routesContainer, "  ", "    ")
 	ioutil.WriteFile(lib.RoutesFilePath, routesJSON, 0777)
-	fmt.Printf("Generated routes to `%s` in %f seconds\n", lib.RoutesFilePath, time.Since(start).Seconds())
+	// fmt.Printf("Generated routes to `%s` in %f seconds\n", lib.RoutesFilePath, time.Since(start).Seconds())
 
-	start = time.Now()
+	// start = time.Now()
 	// Controller Bootstrap
 	var controllerBootstrapFile = GenControllerBootstrap(config.BasePackage, dirs)
 	lib.EnsureDir(filepath.Dir(lib.ControllersBootstrapGenFile))
 	ioutil.WriteFile(lib.ControllersBootstrapGenFile, []byte(controllerBootstrapFile), 0777)
-	fmt.Printf("Generated ControllerBootstrapGenFile to `%s` in %f seconds\n", lib.ControllersBootstrapGenFile, time.Since(start).Seconds())
+	// TODO Verbose mode
+	// fmt.Printf("Generated ControllerBootstrapGenFile to `%s` in %f seconds\n", lib.ControllersBootstrapGenFile, time.Since(start).Seconds())
 
 	return routesContainer, nil
 }
@@ -356,7 +364,7 @@ func buildRoutesCodeFromController(controller *lib.Controller) (out string, e er
 		if len(route.Queries) > 0 {
 			for _, query := range route.Queries {
 				s = append(s, fmt.Sprintf("\t\t// Query Arg %s", query.VariableName))
-				s = append(s, fmt.Sprintf("\t\t// %s", query.Pattern))
+				s = append(s, fmt.Sprintf("\t\t// `%s` - %s", query.Pattern, query.Pattern[0:2]))
 
 				if query.Type == "int64" {
 					defaultValue := "0"
@@ -365,7 +373,11 @@ func buildRoutesCodeFromController(controller *lib.Controller) (out string, e er
 					}
 					s = append(s, fmt.Sprintf("\t\t%s := req.ArgInt64(\"%s\", %s)\n", query.VariableName, query.VariableName, defaultValue))
 				} else {
-					s = append(s, fmt.Sprintf("\t\t%s := req.Arg(\"%s\", \"\")\n", query.VariableName, query.VariableName))
+					if query.Pattern[0:2] == "-?" {
+						s = append(s, fmt.Sprintf("\t\t%s := req.RootRequest.URL.Query().Get(\"%s\")", query.VariableName, query.VariableName))
+					} else {
+						s = append(s, fmt.Sprintf("\t\t%s := req.Arg(\"%s\", \"\")\n", query.VariableName, query.VariableName))
+					}
 				}
 
 				args = append(args, query.VariableName)
@@ -384,11 +396,21 @@ func buildRoutesCodeFromController(controller *lib.Controller) (out string, e er
 		s = append(s, fmt.Sprintf("\t\tMethods(\"%s\").", route.Method))
 
 		if len(route.Queries) > 0 {
-			s = append(s, "\t\tQueries(")
+			var maybeQueries = []string{}
 			for _, query := range route.Queries {
-				s = append(s, fmt.Sprintf("\t\t\t\"%s\", \"%s\",", query.Name, query.ValueRaw))
+				if query.Pattern[0:2] == "-?" {
+					continue
+				}
+				maybeQueries = append(maybeQueries, fmt.Sprintf("\t\t\t\"%s\", \"%s\",", query.VariableName, query.ValueRaw))
 			}
-			s = append(s, "\t\t).")
+			if len(maybeQueries) > 0 {
+				s = append(s, "\t\tQueries(")
+				s = append(s, maybeQueries...)
+				// for _, query := range route.Queries {
+				// 	s = append(s, fmt.Sprintf("\t\t\t\"%s\", \"%s\",", query.Name, query.ValueRaw))
+				// }
+				s = append(s, "\t\t).")
+			}
 		}
 
 		s = append(s, fmt.Sprintf("\t\tName(\"%s\")\n", route.Name))
@@ -428,7 +450,7 @@ func genDTOSMap(dir string) map[string]map[string]string {
 
 		fullPath := path.Join(dir, name)
 
-		model, e := ParseFileToGoStruct(fullPath)
+		model, e := genutil.ParseFileToGoStruct(fullPath)
 		if e != nil {
 			panic(e)
 		}
@@ -589,16 +611,43 @@ func genAggregatesMap(dir string) map[string]map[string]string {
 
 				fieldName := ""
 				fieldType := ""
+
 				if len(parts) > 1 {
 					fieldName = parts[0]
 					fieldType = parts[1]
+
+					var isSlice = len(fieldType) > 2 && fieldType[0:2] == "[]"
+					var containsDotSeparator = strings.Contains(fieldType, ".")
+					var isPointer = false
+					if isSlice {
+						fieldType = fieldType[2:]
+						isPointer = len(fieldType) > 1 && fieldType[0:1] == "*"
+						if isPointer && !containsDotSeparator {
+							fieldType = "[]*aggregates." + fieldType[1:]
+						} else {
+							fieldType = "[]" + fieldType
+						}
+					} else {
+						if !containsDotSeparator && isPointer {
+							fieldType = "*aggregates." + fieldType[1:]
+						}
+					}
+
 				} else {
-					// This is an embedded type
-					if strings.Contains(parts[0], ".") {
+
+					var containsDotSeparator = strings.Contains(parts[0], ".")
+					var isPointer = len(parts[0]) > 1 && parts[0][0:1] == "*"
+					// This is an embedded type (DTO or model)
+					if containsDotSeparator || isPointer {
 						// sParts := strings.Split(parts[0], ".")
 						// fieldName = sParts[1]
 						fieldType = parts[0]
 						fieldName = "#embedded" + fmt.Sprint(k)
+
+						// Has a pointer but no dot separator, so it's an embedded struct in the same `aggregates` package
+						if !containsDotSeparator && isPointer {
+							fieldType = "*aggregates." + fieldType[1:]
+						}
 					}
 
 					// fmt.Println(">>>> " + strings.TrimSpace(parts[0]))

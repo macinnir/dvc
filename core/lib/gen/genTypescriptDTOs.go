@@ -2,12 +2,10 @@ package gen
 
 import (
 	"bytes"
-	"fmt"
 	"io/ioutil"
 	"os"
 	"path"
 	"text/template"
-	"time"
 
 	"github.com/macinnir/dvc/core/lib"
 	"github.com/macinnir/dvc/core/lib/schema"
@@ -15,7 +13,7 @@ import (
 
 func CleanTypescriptDTOs(config *lib.Config, routes *lib.RoutesJSONContainer) error {
 
-	var start = time.Now()
+	// var start = time.Now()
 	var e error
 	var files []os.FileInfo
 
@@ -46,14 +44,15 @@ func CleanTypescriptDTOs(config *lib.Config, routes *lib.RoutesJSONContainer) er
 
 	}
 
-	fmt.Printf("Removed %d typescript DTOs from `%s` in %f seconds\n", removedCount, config.TypescriptDTOsPath, time.Since(start).Seconds())
+	// TODO Verbose flag
+	// fmt.Printf("Removed %d typescript DTOs from `%s` in %f seconds\n", removedCount, config.TypescriptDTOsPath, time.Since(start).Seconds())
 
 	return nil
 }
 
 func GenerateTypesriptDTOs(config *lib.Config, routes *lib.RoutesJSONContainer) error {
 
-	var start = time.Now()
+	// var start = time.Now()
 	var generatedCount = 0
 
 	lib.EnsureDir(config.TypescriptDTOsPath)
@@ -61,20 +60,15 @@ func GenerateTypesriptDTOs(config *lib.Config, routes *lib.RoutesJSONContainer) 
 	for name := range routes.DTOs {
 		tsDTOBytes, _ := GenerateTypescriptDTO(name, routes.DTOs[name])
 		fullFilePath := path.Join(config.TypescriptDTOsPath, name+".ts")
-		// fmt.Println("Generating DTO", name, " => ", fullFilePath)
-		// ioutil.WriteFile(fullFilePath, tsDTOBytes, lib.DefaultFileMode)
-
-		f, err := os.OpenFile(fullFilePath, os.O_CREATE|os.O_WRONLY, lib.DefaultFileMode)
+		err := os.WriteFile(fullFilePath, tsDTOBytes, lib.DefaultFileMode)
 		if err != nil {
 			panic(err)
 		}
-		if _, err = f.Write(tsDTOBytes); err != nil {
-			panic(err)
-		}
-		f.Close()
 		generatedCount++
 	}
-	fmt.Printf("Generated %d typescript DTOs from `%s` in %f seconds\n", generatedCount, config.TypescriptDTOsPath, time.Since(start).Seconds())
+
+	// TODO Verbose
+	// fmt.Printf("Generated %d typescript DTOs from `%s` in %f seconds\n", generatedCount, config.TypescriptDTOsPath, time.Since(start).Seconds())
 
 	return nil
 }
@@ -120,7 +114,7 @@ func GenerateTypescriptDTO(name string, columns map[string]string) ([]byte, erro
 			DefaultValue string
 		}
 	}{
-		Imports: ImportStrings2(columns),
+		Imports: GenDTOImportStrings(columns),
 		Name:    name,
 	}
 
@@ -178,4 +172,49 @@ func GenerateTypescriptDTO(name string, columns map[string]string) ([]byte, erro
 	typescriptDTOTemplate.Execute(&buf, data)
 
 	return buf.Bytes(), nil
+}
+
+func GenDTOImportStrings(columns map[string]string) string {
+
+	var buf bytes.Buffer
+	ImportStrings(&buf, columns)
+	return buf.String()
+
+	imported := map[string]struct{}{}
+
+	// imports := [][]string{}
+	for name := range columns {
+
+		if !isImportable(name) {
+			continue
+		}
+
+		dataType := columns[name]
+
+		baseType := schema.ExtractBaseGoType(dataType)
+
+		if !schema.IsGoTypeBaseType(baseType) {
+
+			if isConstant(baseType) {
+				continue
+			}
+
+			// Already imported
+			if _, ok := imported[baseType]; ok {
+				continue
+			}
+
+			imported[baseType] = struct{}{}
+
+			if len(baseType) > 7 && baseType[0:7] == "models." {
+				ImportString(&buf, dataType, baseType[7:], "gen/models/"+baseType[7:], false)
+			} else if len(baseType) > 5 && baseType[0:5] == "dtos." {
+				ImportString(&buf, dataType, baseType[5:], "gen/dtos/"+baseType[5:], false)
+			} else {
+				ImportString(&buf, dataType, baseType, "./"+baseType, false)
+			}
+		}
+	}
+
+	return buf.String()
 }

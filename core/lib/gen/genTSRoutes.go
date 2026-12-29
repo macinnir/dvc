@@ -15,6 +15,8 @@ import (
 
 func GenTSRoutes(controllers []*lib.Controller, config *lib.Config) error {
 
+	// var start = time.Now()
+
 	lib.EnsureDir(config.TypescriptRoutesPath)
 
 	// Clean out any old files
@@ -48,6 +50,8 @@ func GenTSRoutes(controllers []*lib.Controller, config *lib.Config) error {
 			log.Fatalf("Error writing file %s: %s", filePath, e.Error())
 		}
 	}
+
+	// fmt.Printf("Generated TS Routes in %f seconds\n", time.Since(start).Seconds())
 
 	return nil
 }
@@ -114,9 +118,9 @@ import axios from 'axios';
 
 	var rest strings.Builder
 
-	hasUseQuery := false
-	hasUseMutation := false
-	hasQueryCache := false
+	// hasUseQuery := false
+	// hasUseMutation := false
+	// hasQueryCache := false
 
 	for _, route := range controller.Routes {
 
@@ -130,47 +134,48 @@ import axios from 'axios';
 `)
 		}
 		rest.WriteString(t.genTSRoute(controller, route))
-
-		if route.Method == "GET" {
-			rest.WriteString(`
-` + t.genUseTSRoute(route))
-			hasUseQuery = true
-		}
-		if route.Method == "PUT" || route.Method == "POST" || route.Method == "DELETE" {
-
-			var mutation string
-			mutation, hasQueryCache = t.genUseMutationTSRoute(route)
-			rest.WriteString(`
-` + mutation)
-			hasUseMutation = true
-		}
-		rest.WriteString(`
-`)
-
 	}
 
-	if hasUseQuery || hasUseMutation {
-		s.WriteString(`import { `)
+	// 		if route.Method == "GET" {
+	// 			rest.WriteString(`
+	// ` + t.genUseTSRoute(route))
+	// 			hasUseQuery = true
+	// 		}
+	// 		if route.Method == "PUT" || route.Method == "POST" || route.Method == "DELETE" {
 
-		if hasUseQuery {
-			s.WriteString(`useQuery`)
-		}
+	// 			var mutation string
+	// 			mutation, hasQueryCache = t.genUseMutationTSRoute(route)
+	// 			rest.WriteString(`
+	// ` + mutation)
+	// 			hasUseMutation = true
+	// 		}
+	// 		rest.WriteString(`
+	// `)
 
-		if hasUseMutation && hasUseQuery {
-			s.WriteString(", ")
-		}
+	// 	}
 
-		if hasUseMutation {
-			s.WriteString("useMutation")
-		}
+	// 	if hasUseQuery || hasUseMutation {
+	// 		s.WriteString(`import { `)
 
-		if hasQueryCache {
-			s.WriteString(", queryCache")
-		}
+	// 		if hasUseQuery {
+	// 			s.WriteString(`useQuery`)
+	// 		}
 
-		s.WriteString(` } from 'react-query';
-`)
-	}
+	// 		if hasUseMutation && hasUseQuery {
+	// 			s.WriteString(", ")
+	// 		}
+
+	// 		if hasUseMutation {
+	// 			s.WriteString("useMutation")
+	// 		}
+
+	// 		if hasQueryCache {
+	// 			s.WriteString(", queryCache")
+	// 		}
+
+	// 		s.WriteString(` } from 'react-query';
+	// `)
+	// 	}
 	var imports = []string{}
 	for k := range t.imports {
 		if len(k) == 0 {
@@ -404,12 +409,12 @@ func (t *TSRouteGenerator) genUseMutationTSRoute(route *lib.ControllerRoute) (st
 
 	var tsRouteName = "use" + route.Name
 
-	str.WriteString(`export const ` + tsRouteName + ` = () => useMutation(` + routeName(route))
+	str.WriteString(`export const ` + tsRouteName + ` = () => useMutation(` + routeName(route) + `, {`)
 
 	hasQueryCache := false
 	if t.rootRoute != nil {
 		hasQueryCache = true
-		str.WriteString(`, {
+		str.WriteString(`
 	onSuccess: (data, variables) => { 
 		queryCache.invalidateQueries(["` + routeName(t.rootRoute) + `"]);`)
 
@@ -431,13 +436,12 @@ func (t *TSRouteGenerator) genUseMutationTSRoute(route *lib.ControllerRoute) (st
 			}
 		}
 		str.WriteString(`
-	},
+	},`)
+	}
+	str.WriteString(`
 	throwOnError: true, 
 });
 	`)
-	} else {
-		str.WriteString(`);`)
-	}
 
 	return str.String(), hasQueryCache
 }
