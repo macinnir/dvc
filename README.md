@@ -2,8 +2,9 @@
 
 Database management and code generation 
 
-![Tests](https://github.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+[![codecov](https://codecov.io/github/macinnir/dvc/graph/badge.svg?token=G76Kh4oQmt)](https://codecov.io/github/macinnir/dvc)
 ## Commands
 
 - Golang Code Generation 
