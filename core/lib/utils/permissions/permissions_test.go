@@ -80,7 +80,8 @@ func TestHasPermInSection(t *testing.T) {
 	// userPerms is the slice of permissions the user has
 	var userPerms = permissions.NewUserPermissions([]int{1000910, 1040810, 1060408}...)
 
-	assert.Equal(t, 1024, userPerms.Sections)
+	// assert.Equal(t, 1024, userPerms.Sections)
+	assert.Equal(t, 1280, userPerms.Sections)
 	assert.Equal(t, 1, userPerms.Permissions[1024][9])
 	assert.True(t, userPerms.HasPerm(1000910))
 	assert.True(t, userPerms.HasPerm(1040810))

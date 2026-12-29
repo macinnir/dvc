@@ -11,12 +11,12 @@ import (
 const (
 	TestGenTableExpected1String = `// Table1DAL SQL
 const (
-	Table1DALInsertSQL = "INSERT INTO ` + "`Table1` (`Foo`,`Bar`,`DateCreated`) VALUES (:Foo,:Bar,:DateCreated)\"" + ` 
-	Table1DALUpdateSQL = "UPDATE ` + "`Table1` SET `Foo` = :Foo,`Bar` = :Bar WHERE Table1ID = :Table1ID\"" + `
+	Table1DALInsertSQL = "INSERT INTO ` + "`Table1` (`Bar`,`DateCreated`,`Foo`) VALUES (:Bar,:DateCreated,:Foo)\"" + `
+	Table1DALUpdateSQL = "UPDATE ` + "`Table1` SET `Bar` = :Bar,`Foo` = :Foo WHERE Table1ID = :Table1ID\"" + `
 )`
 	TestGenTableExpected2String = `// Table2DAL SQL
 const (
-	Table2DALInsertSQL = "INSERT INTO ` + "`Table2` (`Baz`,`Quux`,`DateCreated`) VALUES (:Baz,:Quux,:DateCreated)\"" + ` 
+	Table2DALInsertSQL = "INSERT INTO ` + "`Table2` (`Baz`,`DateCreated`,`Quux`) VALUES (:Baz,:DateCreated,:Quux)\"" + `
 	Table2DALUpdateSQL = "UPDATE ` + "`Table2` SET `Baz` = :Baz,`Quux` = :Quux WHERE Table2ID = :Table2ID\"" + `
 )`
 	TestGenDatabase1String = `package footest

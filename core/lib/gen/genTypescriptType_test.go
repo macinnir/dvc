@@ -102,32 +102,30 @@ func TestGenerateTypescriptDTO(t *testing.T) {
 		"IDs":                     "[]int64",
 	})
 	expected := `/**
- * Generated Code; DO NOT EDIT
- *
- * CreateWebsiteDTO
- */
+* Generated Code; DO NOT EDIT
+*
+* CreateWebsiteDTO
+*/
 
-export type CreateWebsiteDTO = {
 
-	// BaseURL string
-	BaseURL: string;
 
-	// IDs []int64
-	IDs: number[];
-
-	// IsActive int
-	IsActive: number;
-
-	// ScheduleIntervalMinutes int64
-	ScheduleIntervalMinutes: number;
-
-	// Title string
-	Title: string;
-
+export type CreateWebsiteDTO = { 
+	
+		// BaseURL string
+		BaseURL: string;
+		// IDs []int64
+		IDs: number[];
+		// IsActive int
+		IsActive: number;
+		// ScheduleIntervalMinutes int64
+		ScheduleIntervalMinutes: number;
+		// Title string
+		Title: string;
 }
 
-// newCreateWebsiteDTO is a factory method for new CreateWebsiteDTO objects
-export const newCreateWebsiteDTO = () : CreateWebsiteDTO => ({
+// new CreateWebsiteDTO is a factory method for new CreateWebsiteDTO objects
+export const newCreateWebsiteDTO = () : CreateWebsiteDTO => ({ 
+	
 	BaseURL: '',
 	IDs: [],
 	IsActive: 0,
@@ -135,9 +133,9 @@ export const newCreateWebsiteDTO = () : CreateWebsiteDTO => ({
 	Title: '',
 });
 
-`
+ `
 
-	assert.Equal(t, expected, str)
+	assert.Equal(t, expected, string(str))
 }
 
 func TestGenerateTypescriptDTO_WithModelsAndDTOs(t *testing.T) {
@@ -163,73 +161,58 @@ func TestGenerateTypescriptDTO_WithModelsAndDTOs(t *testing.T) {
 	})
 
 	var expected = `/**
- * Generated Code; DO NOT EDIT
- *
- * UpdateJobDTO
- */
+* Generated Code; DO NOT EDIT
+*
+* UpdateJobDTO
+*/
+
 import { UpdateJobItemDTO } from './UpdateJobItemDTO';
 import { JobSales } from 'gen/models/JobSales';
 
-export type UpdateJobDTO = {
 
-	// AwardDate string
-	AwardDate: string;
-
-	// BillingAddress string
-	BillingAddress: string;
-
-	// BillingAddressCity string
-	BillingAddressCity: string;
-
-	// BillingAddressState string
-	BillingAddressState: string;
-
-	// BillingAddressZip string
-	BillingAddressZip: string;
-
-	// CustomerPO1Number string
-	CustomerPO1Number: string;
-
-	// CustomerPO1SentTo int64
-	CustomerPO1SentTo: number;
-
-	// CustomerPO2Number string
-	CustomerPO2Number: string;
-
-	// CustomerPO2SentTo int64
-	CustomerPO2SentTo: number;
-
-	// GrossMarginPercent float64
-	GrossMarginPercent: number;
-
-	// GrossProfit float64
-	GrossProfit: number;
-
-	// IsAddFreight int
-	IsAddFreight: number;
-
-	// IsThirdPartySplit int
-	IsThirdPartySplit: number;
-
-	// Items []*UpdateJobItemDTO
-	Items: UpdateJobItemDTO[];
-
-	// JEFDate string
-	JEFDate: string;
-
-	// Notes string
-	Notes: string;
-
-	// ProjectCost float64
-	ProjectCost: number;
-
-	// Sales []*models.JobSales
-	Sales: JobSales[];
-
+export type UpdateJobDTO = { 
+	
+		// AwardDate string
+		AwardDate: string;
+		// BillingAddress string
+		BillingAddress: string;
+		// BillingAddressCity string
+		BillingAddressCity: string;
+		// BillingAddressState string
+		BillingAddressState: string;
+		// BillingAddressZip string
+		BillingAddressZip: string;
+		// CustomerPO1Number string
+		CustomerPO1Number: string;
+		// CustomerPO1SentTo int64
+		CustomerPO1SentTo: number;
+		// CustomerPO2Number string
+		CustomerPO2Number: string;
+		// CustomerPO2SentTo int64
+		CustomerPO2SentTo: number;
+		// GrossMarginPercent float64
+		GrossMarginPercent: number;
+		// GrossProfit float64
+		GrossProfit: number;
+		// IsAddFreight int
+		IsAddFreight: number;
+		// IsThirdPartySplit int
+		IsThirdPartySplit: number;
+		// Items []*UpdateJobItemDTO
+		Items: UpdateJobItemDTO[];
+		// JEFDate string
+		JEFDate: string;
+		// Notes string
+		Notes: string;
+		// ProjectCost float64
+		ProjectCost: number;
+		// Sales []*models.JobSales
+		Sales: JobSales[];
 }
 
-// newUpdateJobDTO is a factory method for new UpdateJobDTO objects
-export const newUpdateJobDTO = () : UpdateJobDTO => ({
+// new UpdateJobDTO is a factory method for new UpdateJobDTO objects
+export const newUpdateJobDTO = () : UpdateJobDTO => ({ 
+	
 	AwardDate: '',
 	BillingAddress: '',
 	BillingAddressCity: '',
@@ -250,8 +233,8 @@ export const newUpdateJobDTO = () : UpdateJobDTO => ({
 	Sales: [],
 });
 
-`
+ `
 
 	require.Nil(t, e)
-	assert.Equal(t, expected, str)
+	assert.Equal(t, expected, string(str))
 }

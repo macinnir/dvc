@@ -65,7 +65,7 @@ func TestGenTSRoute(t *testing.T) {
 				BodyFormat:     "JSON",
 				HasBody:        true,
 			},
-			"export const createUser = async (body : CreateUserDTO) => await axios.post<UserAggregate>(`/users`, body);",
+			"export const createUser = async (args : { body : CreateUserDTO }) => await axios.post<UserAggregate>(`/users`, args.body);",
 		},
 		{
 			&lib.ControllerRoute{
@@ -93,13 +93,14 @@ func TestGenTSRoute(t *testing.T) {
 				FileName:       "app/api/joc/VendorsController.go",
 				LineNo:         0,
 			},
-			"export const createVendorItem = async (vendorID : number, body : CreateVendorItemDTO) => await axios.post<VendorItem>(`/vendors/${vendorID}/items`, body);",
+			"export const createVendorItem = async (args : { vendorID : number, body : CreateVendorItemDTO }) => await axios.post<VendorItem>(`/vendors/${args.vendorID}/items`, args.body);",
 		},
 		{
 			&lib.ControllerRoute{
 				Name:        "DownloadSalesActivityReportExcel",
 				Description: "downloads a SalesActivityReport excel document",
-				Path:        "/reports/sales-activity/download/excel?year={year:[0-9]+}",
+				Raw:         "/reports/sales-activity/download/excel?year={year:[0-9]+}",
+				Path:        "/reports/sales-activity/download/excel",
 				Method:      "GET",
 				Params:      []lib.ControllerRouteParam{},
 				Queries: []lib.ControllerRouteQuery{
@@ -115,8 +116,8 @@ func TestGenTSRoute(t *testing.T) {
 				BodyType:       "",
 				BodyFormat:     "",
 				HasBody:        false,
-				ResponseType:   "#blob",
-				ResponseFormat: "",
+				ResponseType:   "",
+				ResponseFormat: "BLOB",
 				ResponseCode:   200,
 				Permission:     "Reports_DownloadSalesActivityReportExcel",
 				ControllerName: "Reports",
@@ -151,7 +152,7 @@ func TestGenTSRoute(t *testing.T) {
 				FileName:       "core/api/base/UsersController.go",
 				LineNo:         0,
 			},
-			"export const enableUser = async (userID : number) => await axios.put<any>(`/users/${userID}/enable`, {});",
+			"export const enableUser = async (args : { userID : number }) => await axios.put<any>(`/users/${args.userID}/enable`, {});",
 		},
 		{
 			&lib.ControllerRoute{
@@ -179,13 +180,13 @@ func TestGenTSRoute(t *testing.T) {
 				FileName:       "app/api/joc/CustomersController.go",
 				LineNo:         0,
 			},
-			"export const deleteCustomer = async (customerID : number) => await axios.delete<any>(`/customers/${customerID}`);",
+			"export const deleteCustomer = async (args : { customerID : number }) => await axios.delete<any>(`/customers/${args.customerID}`);",
 		},
 	}
 
 	for k := range tests {
-		str := ""
-		// str := genTSRoute(tests[k].route)
+		ctl := &lib.Controller{Routes: []*lib.ControllerRoute{tests[k].route}}
+		str := NewTSRouteGenerator(ctl).genTSRoute(ctl, tests[k].route)
 		assert.Equal(t, tests[k].expected, str)
 	}
 

@@ -70,15 +70,11 @@ func isConstant(typeName string) bool {
 	return len(typeName) > 10 && typeName[0:10] == "constants."
 }
 
-func ImportStrings(sb io.Writer, columns map[string]string) {
+func genImportNames(columns map[string]string) ([]string, map[string]TypeToImport) {
 
-	// Build types to import
-	// var n = 0
-	var imported = map[string]TypeToImport{}
-	var importNames = []string{}
-
+	imported := map[string]TypeToImport{}
+	importNames := []string{}
 	for name := range columns {
-
 		if !isImportable(name) {
 			continue
 		}
@@ -106,7 +102,19 @@ func ImportStrings(sb io.Writer, columns map[string]string) {
 		}
 
 		imported[baseType] = importObj
+
 	}
+
+	sort.Slice(importNames, func(a, b int) bool {
+		return importNames[a] < importNames[b]
+	})
+
+	return importNames, imported
+}
+
+func ImportStrings(sb io.Writer, columns map[string]string) {
+
+	importNames, imported := genImportNames(columns)
 
 	for _, name := range importNames {
 		importType := imported[name]
@@ -161,7 +169,7 @@ func ColumnMapToNames(columns map[string]string) []string {
 }
 
 func TSFileHeader(sb io.Writer, name string) {
-	fmt.Fprintf(sb, `/**
+	fmt.Fprint(sb, `/**
  * Generated Code; DO NOT EDIT
  *
  * `+name+`
