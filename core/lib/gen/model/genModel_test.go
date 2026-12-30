@@ -1,6 +1,9 @@
 package model
 
 import (
+	"go/parser"
+	"go/token"
+	"strings"
 	"testing"
 
 	"github.com/macinnir/dvc/core/lib"
@@ -85,6 +88,33 @@ type School struct {
 	LastUpdated int64       ` + "`db:\"LastUpdated\" json:\"LastUpdated\"`" + `
 }
 `)
+
+func TestBlobModel(t *testing.T) {
+	source, err := buildFileFromModelNode(&schema.Table{
+		Name: "Asset",
+		Columns: map[string]*schema.Column{
+			"AssetID": {Name: "AssetID", DataType: "int", ColumnKey: "PRI"},
+			"Data":    {Name: "Data", DataType: "longblob"},
+			"Name":    {Name: "Name", DataType: "varchar"},
+			"Preview": {Name: "Preview", DataType: "blob", IsNullable: true},
+		},
+	})
+	require.NoError(t, err)
+	_, err = parser.ParseFile(token.NewFileSet(), "Asset.go", source, 0)
+	require.NoError(t, err)
+
+	code := string(source)
+	assert.Contains(t, code, "Data []byte")
+	assert.Contains(t, code, "Preview []byte")
+	assert.Contains(t, code, `Asset_Column_Data: "%x"`)
+	assert.Contains(t, code, `query.IsNull(Asset_Column_Preview)`)
+	assert.Contains(t, code, `query.EQ(Asset_Column_Data, fmt.Sprintf("X'%x'", value))`)
+	// Create and Update must pass the original slices to the driver in column order.
+	assert.Equal(t, 2, strings.Count(code, `Set(Asset_Column_Data, "?")`))
+	assert.Equal(t, 2, strings.Count(code, `Set(Asset_Column_Preview, "?")`))
+	assert.Equal(t, 2, strings.Count(code, "db.Exec(ql, c.Data, c.Preview)"))
+	assert.Equal(t, 2, strings.Count(code, "Set(Asset_Column_Name, c.Name)"))
+}
 
 func TestBuildModelNodeFromTable(t *testing.T) {
 	table := &schema.Table{

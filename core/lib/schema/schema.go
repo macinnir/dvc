@@ -67,7 +67,14 @@ func loadSchema(filePath string) (*SchemaList, error) {
 	return schemaList, nil
 }
 
-// DataTypeToGoTypeString converts a database type to its equivalent golang datatype
+func isBlob(dataType string) bool {
+	switch strings.ToLower(dataType) {
+	case "tinyblob", "blob", "mediumblob", "longblob":
+		return true
+	}
+	return false
+}
+
 func IsValidSQLType(str string) bool {
 	switch str {
 	case "int":
@@ -91,7 +98,7 @@ func IsValidSQLType(str string) bool {
 	case "decimal":
 		return true
 	}
-	return false
+	return isBlob(str)
 }
 
 // DataTypeToFormatString converts a database type to its equivalent golang datatype
@@ -100,6 +107,9 @@ func GoTypeFormatString(goType string) (fieldType string) {
 	fieldType = "%s"
 
 	switch goType {
+	case "[]byte":
+		// goquery quotes %s values. BLOB placeholders must stay unquoted.
+		fieldType = "%x"
 	case "int", "int64":
 		fieldType = "%d"
 	case "string":
@@ -115,6 +125,9 @@ func GoTypeFormatString(goType string) (fieldType string) {
 // TODO move to mysql specific
 // TODO make column types constants in mysql
 func DataTypeToFormatString(column *Column) (fieldType string) {
+	if isBlob(column.DataType) {
+		return GoTypeFormatString("[]byte")
+	}
 
 	fieldType = "%s"
 
@@ -132,6 +145,10 @@ func DataTypeToFormatString(column *Column) (fieldType string) {
 
 // DataTypeToGoTypeString converts a database type to its equivalent golang datatype
 func DataTypeToGoTypeString(column *Column) (fieldType string) {
+	if isBlob(column.DataType) {
+		// A nil slice represents SQL NULL, distinct from a zero-length BLOB.
+		return "[]byte"
+	}
 	fieldType = "int64"
 
 	switch column.DataType {
@@ -166,6 +183,9 @@ func DataTypeToGoTypeString(column *Column) (fieldType string) {
 // TODO move to mysql specific
 // TODO make column types constants in mysql
 func DataTypeToTypescriptString(dbDataType string) (fieldType string) {
+	if isBlob(dbDataType) {
+		return GoBaseTypeToBaseTypescriptType("[]byte")
+	}
 
 	fieldType = "number"
 
@@ -232,6 +252,9 @@ func GoBaseTypeToBaseTypescriptType(goDataType string) string {
 	}
 
 	switch goDataType {
+	case "[]byte":
+		// encoding/json emits a base64 string or null for a nil slice.
+		return "string | null"
 	case "[]int", "[]int64", "[]float64":
 		return "number[]"
 	case "[]string":
@@ -435,6 +458,9 @@ func GoTypeToTypescriptDefault(goDataType string) (fieldType string) {
 // TODO move to mysql specific
 // TODO make column types constants in mysql
 func DataTypeToTypescriptDefault(dataType string) (fieldType string) {
+	if isBlob(dataType) {
+		return GoBaseTypeToBaseTypescriptDefault("[]byte")
+	}
 
 	fieldType = "0"
 

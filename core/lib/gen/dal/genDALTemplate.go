@@ -11,6 +11,7 @@ var DALTemplate = template.Must(template.New("template-dal-file").Funcs(template
 	"dataTypeToGoTypeString": schema.DataTypeToGoTypeString,
 	"dataTypeToFormatString": schema.DataTypeToFormatString,
 	"toArgName":              genutil.ToArgName,
+	"columnEquality":         genutil.ColumnEquality,
 }).Parse(`// Generated Code; DO NOT EDIT.
 
 package dal
@@ -561,7 +562,7 @@ func (r *{{$.Table.Name}}DAL) Set{{$col.Name}}({{$.PrimaryKey | toArgName}} {{$.
 func (r *{{$.Table.Name}}DAL) ManyFrom{{$col.Name}}({{$col.Name | toArgName}} {{$col | dataTypeToGoTypeString}}, limit, offset int64, orderBy, orderDir string) ([]*models.{{$.Table.Name}}, error) {
 	
 	q := (&models.{{$.Table.Name}}{}).Select(r.db[0]).Where(
-		query.EQ(models.{{$.Table.Name}}_Column_{{$col.Name}}, {{$col.Name | toArgName}}), 
+		{{columnEquality $.Table.Name $col}},
 	)
 	
 	{{if $.IsDeleted}}
@@ -625,7 +626,7 @@ func (r *{{$.Table.Name}}DAL) ManyFrom{{$col.Name}}s({{$col.Name | toArgName}}s 
 func (r *{{$.Table.Name}}DAL) CountFrom{{$col.Name}}({{$col.Name | toArgName}} {{$col | dataTypeToGoTypeString}}) (int64, error) {
 	
 	count, e := (&models.{{$.Table.Name}}{}).Count(r.db[0]).Where(
-		query.EQ(models.{{$.Table.Name}}_Column_{{$col.Name}}, {{$col.Name | toArgName}}),{{if $.IsDeleted}}		
+		{{columnEquality $.Table.Name $col}},{{if $.IsDeleted}}
 		query.And(), 
 		query.EQ(models.{{$.Table.Name}}_Column_IsDeleted, 0), {{end}}
 	).Run()
@@ -643,7 +644,7 @@ func (r *{{$.Table.Name}}DAL) CountFrom{{$col.Name}}({{$col.Name | toArgName}} {
 func (r *{{$.Table.Name}}DAL) SingleFrom{{$col.Name}}({{$col.Name | toArgName}} {{$col | dataTypeToGoTypeString}}, mustExist bool) (*models.{{$.Table.Name}}, error) {
 
 	model, e := (&models.{{$.Table.Name}}{}).Get(r.db[0]).Where(
-		query.EQ(models.{{$.Table.Name}}_Column_{{$col.Name}}, {{$col.Name | toArgName}}),{{if $.IsDeleted}}
+		{{columnEquality $.Table.Name $col}},{{if $.IsDeleted}}
 		query.And(), 
 		query.EQ(models.{{$.Table.Name}}_Column_IsDeleted, 0), {{end}}
 	).Run()

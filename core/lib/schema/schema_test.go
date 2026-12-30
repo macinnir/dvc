@@ -38,6 +38,21 @@ func TestDataTypeToGoTypeString(t *testing.T) {
 	}
 }
 
+func TestMySQLBlobTypes(t *testing.T) {
+	for _, name := range []string{"tinyblob", "blob", "mediumblob", "longblob"} {
+		t.Run(name, func(t *testing.T) {
+			assert.True(t, schema.IsValidSQLType(name))
+			column := &schema.Column{DataType: name}
+			assert.Equal(t, "[]byte", schema.DataTypeToGoTypeString(column))
+			column.IsNullable = true
+			assert.Equal(t, "[]byte", schema.DataTypeToGoTypeString(column))
+			assert.Equal(t, "%x", schema.DataTypeToFormatString(column))
+			assert.Equal(t, "string | null", schema.DataTypeToTypescriptString(name))
+			assert.Equal(t, "null", schema.DataTypeToTypescriptDefault(name))
+		})
+	}
+}
+
 func TestGoTypeToTypescriptString(t *testing.T) {
 
 	tests := []struct {

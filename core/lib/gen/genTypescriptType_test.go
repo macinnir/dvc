@@ -51,6 +51,14 @@ export const newFoo = () : Foo => ({
 
 `
 
+func TestGenerateTypescriptBlobModel(t *testing.T) {
+	code, err := GenerateTypescriptModel("Asset", map[string]string{"Data": "[]byte"})
+	require.NoError(t, err)
+	assert.Contains(t, code, "Data: string | null;")
+	assert.Contains(t, code, "Data: null,")
+	assert.NotContains(t, code, "import ")
+}
+
 func TestGenerateTypescriptType(t *testing.T) {
 
 	g, e := GenerateTypescriptModel("Foo", fooColumns)
