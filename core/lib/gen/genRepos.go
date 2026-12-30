@@ -16,6 +16,7 @@ var RepoTemplate = template.Must(template.New("template-repo-file").Funcs(templa
 	"dataTypeToGoTypeString": schema.DataTypeToGoTypeString,
 	"dataTypeToFormatString": schema.DataTypeToFormatString,
 	"toArgName":              genutil.ToArgName,
+	"columnEquality":         genutil.ColumnEquality,
 	"columnsToMethodName":    columnsToMethodName,
 	"columnsToMethodArgs":    columnsToMethodArgs,
 	"columnsToMethodParams":  columnsToMethodParams,
@@ -400,7 +401,7 @@ func (r *{{$.Table.Name}}Repo)Search{{$search.SearchColumns | columnsToMethodNam
 	// Conditions
 	q.Where(
 		query.Ands({{range $col := $search.ConditionColumns}}
-			query.EQ(models.{{$.Table.Name}}_Column_{{$col.Name}}, {{ $col.Name | toArgName }}),{{end}}
+			{{columnEquality $.Table.Name $col}},{{end}}
 		),
 	)
 	{{end}}

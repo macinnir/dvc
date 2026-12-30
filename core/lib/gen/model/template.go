@@ -54,6 +54,16 @@ var (
 	{{ $.Name }}_PrimaryKey query.Column = "{{.PrimaryKey}}"
 )
 
+{{range .Fields}}{{if eq .GoType "[]byte" -}}
+// {{$.Name}}_Column_{{.Name}}_Equal compares binary values without converting them to text.
+func {{$.Name}}_Column_{{.Name}}_Equal(value []byte) *query.WherePart {
+	if value == nil {
+		return query.IsNull({{$.Name}}_Column_{{.Name}})
+	}
+	return query.EQ({{$.Name}}_Column_{{.Name}}, fmt.Sprintf("X'%x'", value))
+}
+
+{{end}}{{end -}}
 // {{ $.Name }} is a data model
 type {{ $.Name }} struct { 
 	{{ range .Fields }}
@@ -121,10 +131,10 @@ func (c *{{ $.Name }}) Update(db query.DBInterface) error {
 	var e error 
 	var ql string 
 	ql, _ = query.Update(c).{{ range .UpdateColumns }}
-		Set({{ $.Name }}_Column_{{ .Name }}, c.{{ .Name }}{{ if eq .GoType "null.String" }}.String{{ end }}).{{ end }}
+		Set({{ $.Name }}_Column_{{ .Name }}, {{ template "setValue" . }}).{{ end }}
 		Where(query.EQ({{ $.Name }}_Column_{{ $.PrimaryKey }}, c.{{ $.PrimaryKey }})).
 		String()
-	_, e = db.Exec(ql) 
+	_, e = db.Exec(ql{{ template "blobArgs" .UpdateColumns }})
 	if e != nil {
 		return fmt.Errorf("{{ $.Name }}.Update(): %w", e)
 	}
@@ -144,11 +154,11 @@ func (c *{{ $.Name }}) Create(db query.DBInterface) error {
 	}
 	
 	{{ range .InsertColumns }}
-		q.Set({{ $.Name }}_Column_{{ .Name }}, c.{{ .Name }}{{ if eq .GoType "null.String" }}.String{{ end }}){{ end }}
+		q.Set({{ $.Name }}_Column_{{ .Name }}, {{ template "setValue" . }}){{ end }}
 
 	ql, _ := q.String()
 	var result sql.Result
-	result, e = db.Exec(ql)
+	result, e = db.Exec(ql{{ template "blobArgs" .InsertColumns }})
 
 	if e != nil {
 		return fmt.Errorf("{{ $.Name }}.Create(): %w", e) // 177
@@ -526,4 +536,10 @@ func (ds *{{ $.Name }}DALGetter) Run() (*{{ $.Name }}, error) {
 		return nil, fmt.Errorf("{{ $.Name }}DALGetter(%s).Run(): %w", q, e)
 	}
 }
+{{define "setValue" -}}
+	{{if eq .GoType "[]byte"}}"?"{{else}}c.{{.Name}}{{if eq .GoType "null.String"}}.String{{end}}{{end}}
+{{- end -}}
+{{define "blobArgs" -}}
+	{{range .}}{{if eq .GoType "[]byte"}}, c.{{.Name}}{{end}}{{end}}
+{{- end -}}
 `))
